@@ -10,25 +10,20 @@ scanned, or what the assistant may do.**
 ## How it fits together
 
 ```mermaid
-flowchart LR
-  subgraph U[Untrusted]
-    A[Scanned app:<br/>code, comments, README,<br/>tests, settings]
-  end
-  subgraph T[Trusted]
-    S[Scanner and rules]
-    D[Settings on the<br/>default branch]
-    L[Limits in fix.py]
-    H[Person]
-  end
-  A -- "1 code" --> S
-  D -- "settings (CI)" --> S
-  S -- "2 findings quote the code" --> AI[AI assistant]
-  A -- "2 reads files" --> AI
-  L -- restrict --> AI
-  AI -- "3 edits, commands" --> A
-  AI -- "4 code and prompts" --> P[Model provider]
-  AI -- summary --> H
-  H -- "reviews, commits" --> A
+flowchart TB
+  A["<b>Scanned app (untrusted)</b><br/>code, comments, README, tests"]
+  S["<b>Scanner</b><br/>CI settings come from the default branch"]
+  AI["<b>AI assistant</b><br/>limited by fix.py"]
+  P["<b>Model provider</b>"]
+  H["<b>Person</b><br/>reviews and commits"]
+  A -- "1: code" --> S
+  S -- "2: findings quote the code" --> AI
+  A -- "2: reads files" --> AI
+  AI -- "3: edits, commands" --> A
+  AI -- "4: code, prompts" --> P
+  AI -- "summary" --> H
+  classDef untrusted stroke:#d1242f,stroke-width:3px
+  class A untrusted
 ```
 
 Untrusted content crosses into something that acts on it at **1** and **2**. At **3** the assistant
