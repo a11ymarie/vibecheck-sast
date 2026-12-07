@@ -14,8 +14,9 @@ Hand the results to your AI coding assistant (in Claude Code, type `/vibecheck`)
 it to see what's fixed, what's still open, and what's new. Run it while you build, before each
 commit, on every pull request and before you deploy: `./vibecheck init` sets that up.
 
-It runs on your machine, sends your code nowhere, and keeps no database: to show progress, it
-compares with an earlier report file.
+The scanner runs on your machine, sends your code nowhere, and keeps no database: to show progress,
+it compares with an earlier report file. (The npm audit sends package names and versions to npm. If
+you use an AI assistant to fix things, that assistant sends code to its provider.)
 
 → Examples: [`docs/sample-report.md`](docs/sample-report.md) ·
 [`docs/sample-fix-tasks.md`](docs/sample-fix-tasks.md) ·
@@ -324,6 +325,8 @@ The demo app contains one planted, made-up secret, and `demo.sh` generates more 
 without committing them. `.gitleaks.toml` allowlists exactly the committed one.
 
 ## Security
+
+What could go wrong, what's done about it and what isn't: [docs/threat-model.md](docs/threat-model.md).
 
 Found a problem in vibecheck itself? Please report it privately; see [SECURITY.md](SECURITY.md).
 The code in `examples/` and `rules/tests/` is deliberately insecure, so it isn't in scope.
