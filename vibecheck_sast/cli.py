@@ -105,13 +105,15 @@ def main(argv=None):
         fail(f"no such folder: {a.app}")
     name = os.path.basename(app)
     own_cfg = os.path.join(app, ".vibecheck.yml")
-    if a.settings_from:
+    settings_differ = False
+    if a.settings_from is not None:      # an empty value must fail below, not fall back to the app's
         # The app is untrusted here (a pull request), so its own settings must not count, even when
         # the trusted folder has none: falling back to them would let a change approve itself.
         if not os.path.isdir(a.settings_from):
-            fail(f"no such folder for --settings-from: {a.settings_from}")
+            fail(f"no such folder for --settings-from: {a.settings_from or '(empty)'}")
         trusted_cfg = os.path.join(os.path.abspath(a.settings_from), ".vibecheck.yml")
         cfg = trusted_cfg if os.path.exists(trusted_cfg) else None
+        settings_differ = _read(own_cfg) != _read(trusted_cfg)
     else:
         cfg = a.config or (own_cfg if os.path.exists(own_cfg) else None)
     if a.config and not os.path.exists(a.config):
@@ -135,7 +137,7 @@ def main(argv=None):
     os.makedirs(raw, exist_ok=True)
 
     prev_path, notes = None, list(proj.notes)
-    if a.settings_from and _read(own_cfg) != _read(trusted_cfg):
+    if settings_differ:
         note = ("This change's .vibecheck.yml differs from the trusted copy, so it was not used. "
                 "Settings changes take effect once they're merged.")
         notes.append(note)

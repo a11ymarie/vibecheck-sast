@@ -136,7 +136,10 @@ class TrustedSettings(unittest.TestCase):
         self.assertIn("API route doesn't check who's calling", r.stdout)
 
     def test_missing_trusted_folder_fails(self):
-        self.assertEqual(self.gate("--settings-from", os.path.join(self.tmp, "nope")).returncode, 2)
+        write(self.app, ".vibecheck.yml", self.RELAXED["severity"])
+        for value in (os.path.join(self.tmp, "nope"), ""):     # "" = an unset variable in CI
+            with self.subTest(value):
+                self.assertEqual(self.gate("--settings-from", value).returncode, 2)
 
     def test_installed_action_uses_it(self):
         with open(os.path.join(ROOT, "integrations", "github-action.yml")) as fh:
