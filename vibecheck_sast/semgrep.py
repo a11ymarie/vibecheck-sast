@@ -158,6 +158,15 @@ def _read_lines(app, path, start, end):
         return ""
 
 
+def _keep_locations_only(path: str, data: dict) -> None:
+    """Rewrite Semgrep's raw output without the code it matched, which can contain secrets."""
+    slim = {"results": [{k: r.get(k) for k in ("check_id", "path", "start", "end")}
+                        for r in data.get("results", [])],
+            "errors": [{k: e.get(k) for k in ("type", "level", "path")} for e in data.get("errors", [])]}
+    with open(path, "w") as fh:
+        json.dump(slim, fh, indent=2)
+
+
 def run(app: str, raw_dir: str, community: bool, project_rules=()) -> tuple[list[Finding], list[str]]:
     """Scan `app`. Returns findings and notes about files Semgrep couldn't fully read.
 
@@ -189,6 +198,7 @@ def run(app: str, raw_dir: str, community: bool, project_rules=()) -> tuple[list
             data = json.load(fh)
     except (OSError, ValueError):
         raise ScanError(f"Semgrep produced no readable results; see {raw_dir}/semgrep.log")
+    _keep_locations_only(out, data)
 
     own = _load_rules([OWN_RULES])
     mine = _load_rules(project_rules)
@@ -200,7 +210,7 @@ def run(app: str, raw_dir: str, community: bool, project_rules=()) -> tuple[list
         code = _read_lines(app, path, start, end)
         extra = r.get("extra", {})
         meta = extra.get("metadata", {})
-        first_line = code.splitlines()[0].strip()[:160] if code else ""
+        first_line = code.splitlines()[0].strip() if code else ""   # masked and shortened by redact.py
         if rule.startswith(OWN_PREFIX) and rule in own:
             m = own[rule].get("metadata", {})
             findings.append(Finding(

@@ -19,7 +19,7 @@ import sys
 from datetime import datetime
 
 from . import compare as comparing
-from . import configcheck, deps, ignores, project, report, secrets, semgrep, tasks
+from . import configcheck, deps, ignores, project, redact, report, secrets, semgrep, tasks
 from .model import LEVELS, RANK, assign_ids, merge_same_line, sort_key
 
 VERSION = "1.0.0"
@@ -152,6 +152,7 @@ def main(argv=None):
             f.extra = dict(f.extra, severity_was=f.severity)
             f.severity = proj.severity[f.rule]
     assign_ids(found)
+    redact.redact(found, proj.secret_detectors)   # before anything is written or printed
     kept, ignored = ignores.apply(found, rules)
     unused = [r["name"] for r in rules if r["hits"] == 0]
     if unused:

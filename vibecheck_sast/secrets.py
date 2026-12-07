@@ -118,6 +118,10 @@ DETECTORS = [
 LOCAL_HOSTS = re.compile(r"^(localhost|127\.0\.0\.1|0\.0\.0\.0|db|postgres|mysql|mongo|redis|host\.docker\.internal)$")
 
 
+# A key written on one line keeps its body after the header: hide that too.
+PRIVATE_KEY_LINE = re.compile(r"(-----BEGIN (?:[A-Z]+ )?PRIVATE KEY-----).+")
+
+
 def mask(text: str, secret: str) -> str:
     shown = secret[:4] if len(secret) > 10 else ""
     return text.replace(secret, f"{shown}…[redacted]")
@@ -185,7 +189,7 @@ def scan(app: str, extra: list[Detector] | None = None) -> list[Finding]:
                         rule, title, sev, note = verdict
                 found.append(Finding(
                     source="secrets", rule=rule, severity=sev, title=title, path=rel, line=n,
-                    snippet=mask(line.strip(), value)[:160],
+                    snippet=mask(PRIVATE_KEY_LINE.sub(r"\1…[redacted]", line.strip()), value),
                     message=f"A {title.lower()} appears to be written into a file git will commit.",
                     confirm="Check that the value is a real, current credential and not a "
                             "placeholder; `git log -p -- <file>` shows when it was added and "

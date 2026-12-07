@@ -257,6 +257,7 @@ vibecheck_sast/
   configcheck.py               .env files, Supabase migrations, Firebase rules, public env names
   deps.py                      npm audit
   model.py                     the Finding record, ids, merging
+  redact.py                    masks secrets in every finding before anything is written
   project.py / ignores.py      .vibecheck.yml settings and ignores
   ruletest.py                  vibecheck test-rules
   compare.py                   --compare

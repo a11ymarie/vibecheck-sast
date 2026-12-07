@@ -202,7 +202,7 @@ A password is hashed with a fast hash (MD5, SHA-1, SHA-256...). Fast hashes can 
 `lib/auth.ts:4` · rule `vc-secret-fallback` · id `c001796e75a0` · CWE-798: Use of Hard-coded Credentials
 
 ```
-const TOKEN_SECRET = process.env.TOKEN_SECRET || 'demo-app-token-secret'
+const TOKEN_SECRET = process.env.TOKEN_SECRET || '…[redacted]'
 ```
 
 A secret has a hard-coded value: either a fallback such as process.env.JWT_SECRET || '...', or a literal passed to jwt.sign / jwt.verify. If the environment variable is ever missing (a typo, a new preview deployment), the app quietly uses a value anyone with the code knows, and for a signing secret that means anyone can forge a login.
