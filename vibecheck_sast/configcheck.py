@@ -177,11 +177,11 @@ def scan(root: str) -> list[Finding]:
 
     def add(check, rel, line, snippet):
         c = CHECKS[check]
-        snippet = " ".join(snippet.split())[:160]
+        snippet = " ".join(snippet.split())
         out.append(Finding(source="config", rule=check, severity=c["severity"], title=c["title"],
                            path=rel, line=line, snippet=snippet, message=c["message"],
                            confirm=c["validation"], impact=c["impact"], fix=c["remediation"],
-                           cwe=c["cwe"], kind=KIND[check], match_text=snippet))
+                           cwe=c["cwe"], kind=KIND[check], match_text=snippet[:160]))
 
     r = _git(root, "rev-parse", "--is-inside-work-tree")
     in_git = r is not None and r.returncode == 0

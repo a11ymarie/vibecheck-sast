@@ -201,7 +201,7 @@ Flagged: `crypto.createHash('sha256').update(password).digest('hex')`
 - **Where:** `lib/auth.ts:4`
 - **Rule:** `vc-secret-fallback`
 
-Flagged: `const TOKEN_SECRET = process.env.TOKEN_SECRET || 'demo-app-token-secret'`
+Flagged: `const TOKEN_SECRET = process.env.TOKEN_SECRET || '…[redacted]'`
 
 **What's wrong:** A secret has a hard-coded value: either a fallback such as process.env.JWT_SECRET || '...', or a literal passed to jwt.sign / jwt.verify. If the environment variable is ever missing (a typo, a new preview deployment), the app quietly uses a value anyone with the code knows, and for a signing secret that means anyone can forge a login.
 
