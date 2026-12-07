@@ -80,8 +80,8 @@ def prompt(tasks: str, unattended: bool, trust_checks: bool) -> str:
     lines = [
         "Follow the vibecheck workflow below on the project in the current folder, with these changes:", "",
         f"- Step 1 is done. Start from the task list: {tasks}",
-        "- Your commands are sandboxed: no network, no commits, and some files are read-only. Don't look "
-        "for a way around a blocked action; note it for the person.",
+        ("- Your commands are sandboxed: no network, no commits, and some files are read-only. Don't look "
+         "for a way around a blocked action; note it for the person."),
         "- Leave dependency updates to the person (they need the network).",
         "- Skip the full re-check in step 4. vibecheck runs it after you finish. Use the quick one.",
         "- " + ("The person trusts this project's code: do run its own checks (they're sandboxed too)."

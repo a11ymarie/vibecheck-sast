@@ -294,6 +294,7 @@ def main():
             if len(results) > 1 and results[-1]["error"] and results[-2]["error"]:
                 sys.exit("stopped: two runs in a row failed (a usage limit, or signed out?)")
     print(f"total: {len(results)} runs, ${sum(r['cost_usd'] for r in results):.2f}")
+    return 0
 
 
 if __name__ == "__main__":
