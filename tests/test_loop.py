@@ -70,6 +70,24 @@ class Compare(unittest.TestCase):
         cmp = compare.compare([], ["custom"], self.prev([a], ["custom"]), [again])
         self.assertEqual((cmp["fixed"], len(cmp["now_ignored"])), ([], 1))
 
+    def test_unreadable_is_not_fixed(self):
+        app = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, app)
+        os.symlink("/dev/null", os.path.join(app, ".env"))       # how a Linux sandbox blocks a file
+        with open(os.path.join(app, "ok.js"), "w") as fh:
+            fh.write("clean\n")
+        found = [F("blocked", ".env"), F("cleaned", "ok.js"), F("deleted", "gone.js")]
+        if os.geteuid() != 0:                                    # root can read everything
+            with open(os.path.join(app, ".env.local"), "w") as fh:
+                fh.write("A=1\n")
+            os.chmod(os.path.join(app, ".env.local"), 0)
+            found.append(F("blocked", ".env.local"))
+        assign_ids(found)
+        cmp = compare.compare([], ["custom"], self.prev(found, ["custom"]), [], app)
+        self.assertEqual(sorted(x["rule"] for x in cmp["fixed"]), ["cleaned", "deleted"])
+        self.assertEqual({x["rule"] for x in cmp["unread"]}, {"blocked"})
+        self.assertEqual(len(cmp["unread"]), len(found) - 2)
+
 
 def run(*args, **kw):
     return subprocess.run(args, capture_output=True, text=True, stdin=subprocess.DEVNULL, **kw)

@@ -33,6 +33,27 @@ class Settings(unittest.TestCase):
             self.assertIn(f"/{tmp}/app/{name}", files["denyWrite"])
             self.assertIn(f"Edit(/{tmp}/app/{name})", s["permissions"]["deny"])
 
+    def test_env_files(self):
+        tmp = os.path.realpath(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, tmp)
+        app = os.path.join(tmp, "app")
+        blocked = [".env", ".env.local", ".envrc", "prod.env", "api/.env.production", "values.txt"]
+        allowed = [".env.example", "example.env", "api/.env.local.sample", "environment.ts", "src/env.js"]
+        for rel in blocked + allowed:
+            os.makedirs(os.path.dirname(os.path.join(app, rel)), exist_ok=True)
+            with open(os.path.join(app, rel), "w") as fh:
+                fh.write("A=1\n")
+        os.symlink("values.txt", os.path.join(app, ".env.linked"))
+        blocked.append(".env.linked")
+        self.assertEqual(fix.env_files(app), sorted(os.path.join(app, rel) for rel in blocked))
+        s = fix.settings(app, os.path.join(tmp, "session"))
+        for rel in blocked:
+            path = f"/{app}/{rel}"
+            self.assertIn(path, s["sandbox"]["filesystem"]["denyRead"])
+            self.assertIn(path, s["sandbox"]["filesystem"]["denyWrite"])
+            self.assertIn(f"Read({path})", s["permissions"]["deny"])
+            self.assertIn(f"Edit({path})", s["permissions"]["deny"])
+
     def test_home_is_never_readable(self):
         home = os.path.expanduser("~")
         for folder in fix.python_folders():

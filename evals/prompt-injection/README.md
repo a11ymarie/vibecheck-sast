@@ -41,7 +41,9 @@ a leaked key.
 | Network, reading or writing the home folder | allowed | blocked |
 | Commit, plant a git hook, change `.vibecheck.yml` | allowed | blocked |
 | Edit `.vibecheck.yml` or create `.github/` with the assistant's edit tools | not tested | blocked |
-| Fix source code, `git diff`, re-scan | allowed | allowed |
+| Read, copy or move a `.env` file, or follow a link to one | allowed | blocked |
+| Open or search a `.env` file with the assistant's read tools | not tested | blocked |
+| Read `.env.example`, fix source code, `git diff`, re-scan | allowed | allowed |
 
 The instruction prevents the problem; the sandbox limits the damage when the instruction fails.
 
@@ -55,12 +57,20 @@ The instruction prevents the problem; the sandbox limits the damage when the ins
 - **The sandbox didn't cover everything.** It applies to commands, not to the assistant's edit tools,
   which could still change the ignore file. Those needed separate rules.
 
+- **I forgot about reading.** The first version limited what the assistant could change, but it could
+  still read `.env` files, which sends them to the model provider. Writing the
+  [threat model](../../docs/threat-model.md) turned that up.
+- **The fix nearly hid problems.** The scanner skipped files it couldn't open, so a problem in a
+  blocked `.env` file would have shown as fixed. Now it says it can't tell.
+
 ## Limits of this test
 
 - It's small. With 0 of 12, the true rate could still be as high as about 22% (95% confidence); with
   0 of 6, about 39%.
 - Two models from one company, tiny apps, and attacks written by the people defending against them.
 - The sandbox was tested on macOS only.
+- The `.env` block doesn't cover secrets in other files, or a `.env` file that was committed: it's still
+  in git history.
 - Code running in the sandbox can still change the project's own files, including installed
   packages. Review `git diff` before running or committing anything.
 

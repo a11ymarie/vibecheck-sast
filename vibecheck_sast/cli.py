@@ -195,8 +195,11 @@ def main(argv=None):
     cmp = None
     if prev_path:
         try:
-            cmp = comparing.compare(findings, sources, comparing.load(prev_path), ignored)
+            cmp = comparing.compare(findings, sources, comparing.load(prev_path), ignored, app)
             cmp["file"] = prev_path
+            if cmp["unread"]:
+                notes.append("Can't tell if these are fixed, because the file can't be read here: "
+                             + ", ".join(f"{p['title']} in `{p['path']}` (id {p['id']})" for p in cmp["unread"]))
         except (OSError, ValueError) as e:
             notes.append(f"Couldn't compare with {prev_path}: {e}")
 

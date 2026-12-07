@@ -112,9 +112,9 @@ earlier report for the same app; you can also pass any `findings.json`.
 
 Use this for code you don't fully trust. It scans, starts Claude Code inside limits, then scans
 again outside them. Commands the assistant runs have no network, can't read the rest of your home
-folder, and can't commit. Nothing it does can change `.git`, `.vibecheck.yml`, `.claude` or
+folder, and can't commit. Nothing in the session can read your `.env` files. Nothing it does can change `.git`, `.vibecheck.yml`, `.claude` or
 `.github`. The limits come from vibecheck, not from your project, so the code being fixed can't
-loosen them. Add `--trust-checks` to let it run the project's tests, still sandboxed. Needs macOS,
+loosen them. Add `--trust-checks` to let it run the project's tests, still sandboxed (tests that need values from `.env` will fail there). Needs macOS,
 or Linux/WSL with Claude Code's sandbox requirements installed; without a sandbox it won't start.
 
 The limits don't make the result trustworthy: code that runs in the sandbox can still change your
