@@ -70,6 +70,14 @@ class Redact(unittest.TestCase):
                      "localStorage.setItem('token', session.token)"):
             self.assertEqual(self.shown(code), code)
 
+    def test_crafted_line_cannot_hang_the_scan(self):
+        # Run separately, so a slow pattern fails the test instead of hanging it.
+        code = ("from vibecheck_sast.redact import STRING, NAMED\n"
+                "bad = \"password = '\" + chr(92) * 2 * 1500 + 'a'\n"
+                "bad2 = \"password = '\" + (chr(92) + 'a') * 1500\n"
+                "[p.sub('', s) for p in (STRING, NAMED) for s in (bad, bad2)]\n")
+        subprocess.run([sys.executable, "-c", code], cwd=ROOT, check=True, timeout=10)
+
     def test_ids_do_not_change(self):
         a, b = (F(f"jwt.sign(u, '{FALLBACK}')", cwe="CWE-798: x") for _ in range(2))
         redact([a])
