@@ -37,7 +37,8 @@ scan whenever it finishes a feature, and fix anything 🆕 it introduced.
 3. Works through the critical and high tasks one at a time: confirm it's real (or explain why it's
    a false positive), make the smallest fix, re-check, and fix anything 🆕 before moving on.
 4. Asks before starting medium and low tasks, and before major dependency upgrades.
-5. Runs your project's lint, type check, tests and build.
+5. Runs your project's lint, type check, tests and build, if you say you trust the code: they run
+   the project's own code, which can do anything you can. `vibecheck fix` runs all of this sandboxed.
 6. Finishes with a full re-check and a summary:
    - **Fixed**
    - **Needs you:** keys to rotate (which key, which dashboard; never the value), rules or

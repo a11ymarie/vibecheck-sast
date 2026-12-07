@@ -4,6 +4,7 @@
   vibecheck --quick <app>                fast: skip community rules and the dependency audit
   vibecheck --compare last <app>         show what's fixed, still open or new since the last scan
   vibecheck --fail-on high <app>         exit 1 if anything high or critical is found
+  vibecheck fix <app>                    have Claude Code fix it, sandboxed (see vibecheck fix -h)
   vibecheck init <app>                   set it up in a project (asks before each change)
   vibecheck test-rules <rules> <tests>   test your own rules (see docs/customizing.md)
 
@@ -24,7 +25,7 @@ from .model import LEVELS, RANK, assign_ids, merge_same_line, sort_key
 
 VERSION = "1.0.0"
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-REPORTS = os.path.join(ROOT, "vibecheck-report")
+REPORTS = os.environ.get("VIBECHECK_REPORTS") or os.path.join(ROOT, "vibecheck-report")
 ICON = {"critical": "🔴", "high": "🟠", "medium": "🟡", "low": "⚪"}
 
 
@@ -95,6 +96,9 @@ def main(argv=None):
     if argv[:1] == ["test-rules"]:
         from . import ruletest
         return ruletest.main(argv[1:])
+    if argv[:1] == ["fix"]:
+        from . import fix
+        return fix.main(argv[1:])
     if argv[:1] == ["init"]:
         init = os.path.join(os.path.dirname(os.path.abspath(__file__)), "init.py")
         os.execv(sys.executable, [sys.executable, init, ROOT, *argv[1:]])

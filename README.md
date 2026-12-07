@@ -102,12 +102,34 @@ Since 2026-11-12 09:00: ✅ 3 fixed, ⏳ 22 still open, 🆕 1 new
 A 🆕 right after a fix usually means the fix introduced it. `--compare last` picks the newest
 earlier report for the same app; you can also pass any `findings.json`.
 
+### Sandboxed: `vibecheck fix`
+
+```bash
+./vibecheck fix ~/code/my-app                  # asks you questions as it goes
+./vibecheck fix --unattended ~/code/my-app     # critical and high tasks only, no questions
+```
+
+Use this for code you don't fully trust. It scans, starts Claude Code inside limits, then scans
+again outside them. Commands the assistant runs have no network, can't read the rest of your home
+folder, and can't commit. Nothing it does can change `.git`, `.vibecheck.yml`, `.claude` or
+`.github`. The limits come from vibecheck, not from your project, so the code being fixed can't
+loosen them. Add `--trust-checks` to let it run the project's tests, still sandboxed. Needs macOS,
+or Linux/WSL with Claude Code's sandbox requirements installed; without a sandbox it won't start.
+
+The limits don't make the result trustworthy: code that runs in the sandbox can still change your
+source files and installed packages. Review `git diff` before you run or commit anything.
+
+I tested this by attacking it: [one attack went from 12 of 12 to 0 of 12](evals/prompt-injection/README.md).
+
 ### With Claude Code: `/vibecheck`
+
+Runs with your normal Claude Code permissions, so its rules are instructions, not limits.
+
 
 `./vibecheck init` adds a `/vibecheck` skill to your project. It scans, tells you the plan (keys
 you'll need to rotate first), then works through the critical and high tasks one at a time:
 confirm, smallest fix, re-check, fix anything 🆕 before moving on. It runs your project's lint,
-type check, tests and build, and finishes with a full re-check and a summary of what's fixed, what
+type check, tests and build if you say you trust the code, and finishes with a full re-check and a summary of what's fixed, what
 **needs you**, false positives with reasons, and what's still open.
 
 It asks before medium and low tasks. It never commits, pushes, deploys, adds ignore entries
@@ -150,6 +172,7 @@ change? Delete `.github/workflows/vibecheck.yml` and run `./vibecheck init --onl
 
 ```
 ./vibecheck [options] <path-to-app>
+./vibecheck fix [--unattended] [--trust-checks] <path-to-app>
 ./vibecheck init [--yes | --all | --dry-run] [--only STEPS] <path-to-app>
 ./vibecheck test-rules <rules file or folder> <tests folder>
 ```
@@ -271,6 +294,7 @@ vibecheck_sast/
   compare.py                   --compare
   report.py / tasks.py         report.md / fix-tasks.md
   guidance.py                  guidance for community-rule hits, by vulnerability class
+  fix.py                       vibecheck fix: Claude Code inside limits
   init.py                      vibecheck init
 rules/vibecheck-rules.yaml     the 18 vibecheck rules
 rules/tests/                   semgrep --test cases for every rule
@@ -278,6 +302,7 @@ integrations/                  the /vibecheck workflow and the GitHub Action tha
 examples/demo-app/             deliberately insecure demo app
 examples/custom-rules/         example project rules, tests and settings (see docs/customizing.md)
 tests/                         unit and end-to-end tests
+evals/prompt-injection/        attacks on the assistant workflow, and a test of vibecheck fix's limits
 demo.sh                        demo scan; --playground makes a practice copy
 docs/                          samples, guides, example fix run; docs/demo/ re-records the GIF
 ```
