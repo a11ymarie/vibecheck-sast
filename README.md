@@ -140,6 +140,12 @@ personal paths end up in your repo; set `VIBECHECK_HOME` where it lives somewher
 **public** repo, the GitHub Action shows only counts and doesn't upload the report, because
 public Actions logs are readable by anyone.
 
+**A pull request can't change its own rules.** The Action reads `.vibecheck.yml` and your project
+rules from the default branch, so adding an ignore takes effect once it's merged, not in the pull
+request that needs it. A pull request can still edit the workflow file itself:
+protect `.github/` and `.vibecheck*` with CODEOWNERS and required reviews. Set up before this
+change? Delete `.github/workflows/vibecheck.yml` and run `./vibecheck init --only action` again.
+
 ## Options
 
 ```
@@ -156,6 +162,7 @@ public Actions logs are readable by anyone.
 | `--counts-only` | Terminal output without titles or paths (for public CI logs). |
 | `--out DIR` | Write the report somewhere else. |
 | `--config FILE` | Use another ignore file (default: `.vibecheck.yml` in the app). |
+| `--settings-from DIR` | Take `.vibecheck.yml` and project rules from this folder and never from the app. For CI, where the code being scanned isn't trusted yet. |
 
 Exit codes: `0` done (and passed `--fail-on`), `1` the threshold was hit, `2` the scan failed. If
 any part of the scan fails, you get exit code 2 and no report, never a partial one that looks
