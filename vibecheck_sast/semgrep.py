@@ -6,6 +6,7 @@ scan downloads them from a pinned commit and keeps them in rules/community/ (git
 """
 from __future__ import annotations
 
+import fnmatch
 import io
 import json
 import os
@@ -33,6 +34,12 @@ OWN_PREFIX = "vc-"
 SKIP_DIRS = ["node_modules", ".git", ".next", ".nuxt", ".output", ".vercel", ".turbo",
              ".svelte-kit", ".expo", "build", "dist", "out", "coverage", "storybook-static",
              "ios", "android", "vendor", "vibecheck-report", ".vibecheck"]
+# The parts of Semgrep's default ignore list worth keeping. Semgrep skips test folders at any level;
+# we skip them only at the top level, because app/api/test/route.ts is a real route.
+SKIP_DEFAULTS = [".venv", ".tox", ".npm", ".yarn", "/test", "/tests"]
+MAX_BYTES = 2_000_000
+CODE_EXT = (".js", ".jsx", ".ts", ".tsx", ".mjs", ".cjs", ".mts", ".cts", ".vue", ".svelte", ".html")
+NOSEM = re.compile(r"(?i)\bnosem(?:grep)?\b")
 SKIP_FILES = ["*.min.js", "*.bundle.js", "*.map", "*.test.*", "*.spec.*", "__tests__", "__mocks__"]
 
 SEMGREP_SEVERITY = {"ERROR": "high", "WARNING": "medium", "INFO": "low"}
@@ -149,6 +156,43 @@ def _load_rules(paths) -> dict:
     return out
 
 
+def _hiding_notes(app: str, flagged: list[tuple]) -> list[str]:
+    """Say so when the app's code tries to hide something from Semgrep, or a file is too big.
+
+    `flagged` is (path, first line, last line) for each result.
+    """
+    notes = []
+    marked = {(path, start) for path, start, end in flagged
+              if NOSEM.search(_read_lines(app, path, max(start - 1, 1), end))}
+    if marked:
+        notes.append(f"{len(marked)} flagged line(s) have a `nosemgrep` comment. vibecheck reports them "
+                     "anyway: to ignore one, add it to .vibecheck.yml with a reason.")
+    ignore_files, big = [], []
+    for here, dirs, files in os.walk(app):
+        top = here == app
+        dirs[:] = sorted(d for d in dirs if d not in SKIP_DIRS and d not in SKIP_DEFAULTS
+                         and not (top and f"/{d}" in SKIP_DEFAULTS))
+        for name in sorted(files):
+            full = os.path.join(here, name)
+            rel = os.path.relpath(full, app)
+            if name == ".semgrepignore":
+                ignore_files.append(rel)
+            elif name.endswith(CODE_EXT) and not any(fnmatch.fnmatch(name, p) for p in SKIP_FILES):
+                try:
+                    if os.path.getsize(full) > MAX_BYTES:
+                        big.append(rel)
+                except OSError:
+                    pass
+    if ignore_files:
+        notes.append("Not used: " + ", ".join(f"`{f}`" for f in ignore_files[:5]) + ". vibecheck scans "
+                     "those files anyway: to skip a folder, add it to .vibecheck.yml with a reason.")
+    if big:
+        notes.append(f"Not scanned, over {MAX_BYTES // 1_000_000} MB: " + ", ".join(f"`{f}`" for f in big[:5])
+                     + (f" and {len(big) - 5} more" if len(big) > 5 else "")
+                     + ". Hand-written code is rarely that big, so check what's in there.")
+    return notes
+
+
 def _read_lines(app, path, start, end):
     try:
         with open(os.path.join(app, path), errors="ignore") as fh:
@@ -176,12 +220,16 @@ def run(app: str, raw_dir: str, community: bool, project_rules=()) -> tuple[list
         raise ScanError("semgrep isn't installed. Run: pip install -r requirements.txt")
     out = os.path.join(raw_dir, "semgrep.json")
     cmd = ["semgrep", "scan", "--json", "--output", out, "--metrics", "off", "--quiet",
-           "--timeout", "10", "--max-target-bytes", "2000000", "--config", OWN_RULES]
+           "--timeout", "10", "--max-target-bytes", str(MAX_BYTES), "--config", OWN_RULES,
+           # The code being scanned doesn't get to hide its own findings. The --x- option isn't a
+           # stable part of Semgrep; Semgrep is pinned, and if it ever goes away the scan fails
+           # instead of quietly honoring those files again.
+           "--disable-nosem", "--x-ignore-semgrepignore-files"]
     if community:
         cmd += ["--config", COMMUNITY_DIR]
     for path in project_rules:
         cmd += ["--config", path]
-    for pat in SKIP_DIRS + SKIP_FILES:
+    for pat in SKIP_DIRS + SKIP_DEFAULTS + SKIP_FILES:
         cmd += ["--exclude", pat]
     cmd.append(".")
     env = dict(os.environ, SEMGREP_ENABLE_VERSION_CHECK="0", SEMGREP_SEND_METRICS="off")
@@ -202,12 +250,13 @@ def run(app: str, raw_dir: str, community: bool, project_rules=()) -> tuple[list
 
     own = _load_rules([OWN_RULES])
     mine = _load_rules(project_rules)
-    findings = []
+    findings, flagged = [], []
     for r in data.get("results", []):
         rule = r["check_id"].rsplit(".", 1)[-1]
         path = r["path"][2:] if r["path"].startswith("./") else r["path"]
         start, end = r["start"]["line"], r["end"]["line"]
         code = _read_lines(app, path, start, end)
+        flagged.append((path, start, end))
         extra = r.get("extra", {})
         meta = extra.get("metadata", {})
         first_line = code.splitlines()[0].strip() if code else ""   # masked and shortened by redact.py
@@ -243,7 +292,7 @@ def run(app: str, raw_dir: str, community: bool, project_rules=()) -> tuple[list
                 confirm=cls["confirm"], impact=cls["impact"], fix=cls["fix"], cwe=cwe,
                 url=refs[0] if refs else "", match_text=code))
 
-    notes = []
+    notes = _hiding_notes(app, flagged)
     skipped = {e.get("path") for e in data.get("errors", []) if e.get("path")}
     if skipped:
         notes.append(f"Semgrep couldn't fully read {len(skipped)} file(s), usually syntax it doesn't "

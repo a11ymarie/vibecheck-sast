@@ -171,7 +171,8 @@ clean.
 ## Ignoring a finding
 
 Add a `.vibecheck.yml` to your app's root. Every entry needs a reason, and ignored findings are
-still listed at the end of the report:
+still listed at the end of the report. It's the only way to ignore something: `nosemgrep` comments
+and `.semgrepignore` files aren't followed, because they hide findings without a trace.
 
 ```yaml
 ignore_paths:
