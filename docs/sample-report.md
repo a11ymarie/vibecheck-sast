@@ -543,4 +543,5 @@ Broader patterns from Semgrep's community rules. Worth a look, but more likely t
 
 - **Whether each user can only reach their own data.** That's the most common serious bug in real apps, and reading code can't settle it. Log in as two different users and try to view or change the other one's records.
 - **Settings that live only in a dashboard:** Supabase RLS toggled in the UI, Firebase rules deployed from the console, environment variables on your host.
+- **Folders and files the code rules skip:** `test` and `tests` at the top level, test files (`*.test.*`, `*.spec.*`), and build output, generated code and dependencies (`build`, `dist`, `out`, `vendor`, `node_modules` and similar, at any level).
 - **Anything outside this folder**, and languages other than JavaScript/TypeScript for the code rules.
