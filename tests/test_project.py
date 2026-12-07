@@ -93,6 +93,62 @@ class ProjectSettings(unittest.TestCase):
 
 
 @unittest.skipUnless(shutil.which("semgrep"), "semgrep not installed")
+class TrustedSettings(unittest.TestCase):
+    """--settings-from: the scanned code (a pull request) can't relax its own check."""
+
+    RELAXED = {
+        "severity": "severity: {vc-dynamic-code: low}\n",
+        "finding": "ignore_findings: [{rule: vc-dynamic-code, reason: trust me}]\n",
+        "path": "ignore_paths: [{path: '**', reason: trust me}]\n",
+    }
+
+    def setUp(self):
+        self.tmp = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, self.tmp)
+        self.app, self.trusted = os.path.join(self.tmp, "app"), os.path.join(self.tmp, "trusted")
+        os.makedirs(self.trusted)
+        write(self.app, "server.js", "app.post('/run', (req, res) => res.json(eval(req.body.code)))\n")
+
+    def gate(self, *extra):
+        return run(VC, "--quick", "--fail-on", "high", "--out", os.path.join(self.tmp, "out"), *extra, self.app)
+
+    def test_app_settings_are_not_used(self):
+        for name, text in self.RELAXED.items():
+            with self.subTest(name):
+                write(self.app, ".vibecheck.yml", text)
+                self.assertEqual(self.gate().returncode, 0, "without the option, the app's settings apply")
+                r = self.gate("--settings-from", self.trusted, "--counts-only")
+                self.assertEqual(r.returncode, 1, r.stdout + r.stderr)
+                self.assertIn("differs from the trusted copy", r.stdout)
+
+    def test_trusted_settings_are_used(self):
+        write(self.trusted, ".vibecheck.yml", self.RELAXED["finding"])
+        self.assertEqual(self.gate("--settings-from", self.trusted).returncode, 0)
+
+    def test_project_rules_come_from_the_trusted_copy(self):
+        shutil.copytree(EXAMPLE_RULES, os.path.join(self.trusted, ".vibecheck", "rules"))
+        write(self.trusted, ".vibecheck.yml", "rules: [.vibecheck/rules/]\n")
+        write(self.app, ".vibecheck.yml", "rules: [.vibecheck/rules/]\n")
+        write(self.app, ".vibecheck/rules/require-auth.yaml", "rules: []\n")      # gutted by the change
+        write(self.app, "app/api/notes/route.ts", "export async function GET(req: Request) {\n  return Response.json([])\n}\n")
+        r = self.gate("--settings-from", self.trusted)
+        self.assertEqual(r.returncode, 1, r.stdout + r.stderr)
+        self.assertIn("API route doesn't check who's calling", r.stdout)
+
+    def test_missing_trusted_folder_fails(self):
+        write(self.app, ".vibecheck.yml", self.RELAXED["severity"])
+        for value in (os.path.join(self.tmp, "nope"), ""):     # "" = an unset variable in CI
+            with self.subTest(value):
+                self.assertEqual(self.gate("--settings-from", value).returncode, 2)
+
+    def test_installed_action_uses_it(self):
+        with open(os.path.join(ROOT, "integrations", "github-action.yml")) as fh:
+            text = fh.read()
+        self.assertIn("ref: ${{ github.event.repository.default_branch }}", text)
+        self.assertIn("--settings-from trusted", text)
+
+
+@unittest.skipUnless(shutil.which("semgrep"), "semgrep not installed")
 class TestRules(unittest.TestCase):
     def test_examples_pass(self):
         r = run(VC, "test-rules", EXAMPLE_RULES, os.path.join(EXAMPLE_RULES, "tests"))

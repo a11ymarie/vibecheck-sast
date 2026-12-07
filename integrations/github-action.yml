@@ -7,6 +7,13 @@ name: vibecheck
 # uploaded: Actions logs and artifacts of public repos are visible to anyone, and the report
 # describes weaknesses in your app. On a private repo you get the full summary and the report
 # as a downloadable artifact.
+#
+# Settings (.vibecheck.yml and your project rules) always come from the default branch, not from
+# the code being scanned, so a pull request can't ignore or downgrade its own findings. To change
+# them, merge the settings change first, in its own reviewed pull request.
+#
+# A pull request can still edit THIS file. To close that too, require review for
+# .github/ and .vibecheck* with a CODEOWNERS file and branch protection.
 
 on:
   push:
@@ -26,6 +33,14 @@ jobs:
         with:
           path: app
 
+      # The default branch on purpose, not the pull request's base: whoever opens a pull request
+      # picks its base, and could point it at a branch with looser settings.
+      - name: Check out trusted settings
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+          path: trusted
+
       # If vibecheck-sast is a private repo, this checkout also needs a `token:` with read access
       # to it (e.g. a fine-grained personal access token stored as a repository secret).
       - name: Check out vibecheck-sast
@@ -44,7 +59,7 @@ jobs:
       - name: Scan
         env:
           COUNTS_ONLY: ${{ github.event.repository.private && '' || '--counts-only' }}
-        run: vibecheck-sast/vibecheck --fail-on high $COUNTS_ONLY --out "$RUNNER_TEMP/vibecheck" app
+        run: vibecheck-sast/vibecheck --settings-from trusted --fail-on high $COUNTS_ONLY --out "$RUNNER_TEMP/vibecheck" app
 
       - name: Job summary
         if: always()

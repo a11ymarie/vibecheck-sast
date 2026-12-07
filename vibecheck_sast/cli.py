@@ -34,6 +34,14 @@ def tilde(path: str) -> str:
     return "~" + path[len(home):] if home not in ("", "/") and path.startswith(home + os.sep) else path
 
 
+def _read(path: str):
+    try:
+        with open(path, "rb") as fh:
+            return fh.read()
+    except OSError:
+        return None
+
+
 def fail(msg: str):
     print(f"vibecheck: {msg}", file=sys.stderr)
     sys.exit(2)
@@ -51,7 +59,11 @@ def parse(argv):
     p.add_argument("--fail-on", choices=LEVELS + ["secrets"],
                    help='exit 1 at this level or above; "secrets" = exposed keys and critical findings only')
     p.add_argument("--out", metavar="DIR", help="report folder (default: vibecheck-report/<app>-<time>)")
-    p.add_argument("--config", metavar="FILE", help="ignore file (default: <app>/.vibecheck.yml)")
+    where = p.add_mutually_exclusive_group()
+    where.add_argument("--config", metavar="FILE", help="ignore file (default: <app>/.vibecheck.yml)")
+    where.add_argument("--settings-from", metavar="DIR",
+                       help="take .vibecheck.yml and project rules from this folder, never from the app "
+                            "(for CI: a checkout of the default branch)")
     p.add_argument("--counts-only", action="store_true",
                    help="terminal output without finding titles or paths (for public CI logs)")
     p.add_argument("--version", action="version", version=f"vibecheck-sast {VERSION}")
@@ -92,7 +104,18 @@ def main(argv=None):
     if not os.path.isdir(app):
         fail(f"no such folder: {a.app}")
     name = os.path.basename(app)
-    cfg = a.config or (os.path.join(app, ".vibecheck.yml") if os.path.exists(os.path.join(app, ".vibecheck.yml")) else None)
+    own_cfg = os.path.join(app, ".vibecheck.yml")
+    settings_differ = False
+    if a.settings_from is not None:      # an empty value must fail below, not fall back to the app's
+        # The app is untrusted here (a pull request), so its own settings must not count, even when
+        # the trusted folder has none: falling back to them would let a change approve itself.
+        if not os.path.isdir(a.settings_from):
+            fail(f"no such folder for --settings-from: {a.settings_from or '(empty)'}")
+        trusted_cfg = os.path.join(os.path.abspath(a.settings_from), ".vibecheck.yml")
+        cfg = trusted_cfg if os.path.exists(trusted_cfg) else None
+        settings_differ = _read(own_cfg) != _read(trusted_cfg)
+    else:
+        cfg = a.config or (own_cfg if os.path.exists(own_cfg) else None)
     if a.config and not os.path.exists(a.config):
         fail(f"no such config file: {a.config}")
 
@@ -114,6 +137,12 @@ def main(argv=None):
     os.makedirs(raw, exist_ok=True)
 
     prev_path, notes = None, list(proj.notes)
+    if settings_differ:
+        note = ("This change's .vibecheck.yml differs from the trusted copy, so it was not used. "
+                "Settings changes take effect once they're merged.")
+        notes.append(note)
+        if a.counts_only:            # notes aren't printed then, but this one explains the result
+            print(f"note: {note}")
     if not a.quick and not proj.community:
         notes.append("Community rules are turned off in .vibecheck.yml (`community: false`).")
     if a.compare == "last":
