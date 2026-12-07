@@ -182,7 +182,7 @@ def _hiding_notes(app: str, flagged: list[tuple]) -> list[str]:
                     if os.path.getsize(full) > MAX_BYTES:
                         big.append(rel)
                 except OSError:
-                    pass
+                    pass          # a broken link or a file that just went away: nothing to size
     if ignore_files:
         notes.append("Not used: " + ", ".join(f"`{f}`" for f in ignore_files[:5]) + ". vibecheck scans "
                      "those files anyway: to skip a folder, add it to .vibecheck.yml with a reason.")
