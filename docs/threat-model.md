@@ -44,7 +44,7 @@ Applications (2025).
 | # | Threat | Control | What's left |
 | --- | --- | --- | --- |
 | 1 | **The assistant runs hostile code**, e.g. the project's "tests" (LLM01, LLM06) | Asks whether you trust the code first. `vibecheck fix` sandboxes commands. [Tested](../evals/prompt-injection/README.md): 12 of 12 before, 0 of 12 after | **Medium.** `/vibecheck` and other assistants have only the instruction, no sandbox |
-| 2 | **App secrets reach the model provider**, because the assistant can read `.env` files (LLM02) | Told never to print secrets; reports mask them | **Medium.** Nothing technical stops it reading them |
+| 2 | **App secrets reach the model provider** (LLM02) | Reports mask them. In `vibecheck fix`, nothing can read `.env` files; [tested](../evals/prompt-injection/README.md) | **Medium.** `/vibecheck` can still read them, and both can see secrets in other files or git history |
 | 3 | **A pull request weakens its own check** with settings, `nosemgrep` or ignore files | Settings come from the default branch; the other two aren't followed | **Medium.** It can still edit the workflow file, unless you require reviews for it |
 | 4 | **Sandboxed code changes the app**, including installed packages git doesn't show | `.git`, CI and scanner settings are read-only; a final scan runs outside the sandbox | **Medium.** You have to review the diff; reinstall packages if unsure |
 | 5 | **Planted text talks the assistant out of a fix** (LLM01) | Confirms each finding against the code; re-scans; can't edit the ignore file in `vibecheck fix` | **Low to medium.** Failed in every test, but the tests were small |
@@ -60,6 +60,7 @@ Applications (2025).
 | Don't follow `nosemgrep` | It hides findings with no reason and no trace | Existing users see old findings again |
 | Mask too much rather than too little | A vague report beats a leaked password | Some harmless strings are hidden |
 | Refuse to start `vibecheck fix` without a sandbox | A limit that quietly disappears is worse than none | It doesn't work everywhere |
+| Block `.env` files in `vibecheck fix`, even for the project's tests | Test output goes to the model provider too | Tests that need those values fail there |
 | Require a person to review and commit | Neither the scanner nor the assistant can judge intent | Slower than full automation |
 
 ## NIST AI Risk Management Framework
@@ -76,10 +77,9 @@ claim.
 
 ## Next, in order
 
-1. Stop the assistant from reading `.env` files in `vibecheck fix`.
-2. Fail the check, not just warn, when code is too big to scan.
-3. Pin every dependency, and have the Action template use a release instead of `main`.
-4. Test the sandbox on Linux, and repeat the attacks with more runs and someone else's ideas.
+1. Fail the check, not just warn, when code is too big to scan.
+2. Pin every dependency, and have the Action template use a release instead of `main`.
+3. Test the sandbox on Linux, and repeat the attacks with more runs and someone else's ideas.
 
 **Revisit this** when the assistant gets a new tool or permission, a new model becomes the default, or
 the scanner starts reading a new kind of input.

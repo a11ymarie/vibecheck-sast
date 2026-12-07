@@ -11,6 +11,8 @@ if code it runs is hostile:
     --allow-read folders) and can write only to the app and a scratch folder.
   - Neither commands nor the edit tools can change .git (so no commits and no hooks),
     .vibecheck.yml, .vibecheck/, .claude/, .github/ or .npmrc.
+  - Neither can read or change the app's .env files (templates like .env.example are fine), so those
+    values don't reach the model provider.
   - Settings, hooks, MCP servers and CLAUDE.md in the app are not loaded.
 
 The limits live here, not in the app: code being scanned must not choose its own limits. The first
@@ -21,6 +23,7 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import re
 import shlex
 import shutil
 import subprocess
@@ -30,6 +33,9 @@ import tempfile
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 VC = os.path.join(ROOT, "vibecheck")
 PROTECTED = (".git", ".vibecheck.yml", ".vibecheck", ".claude", ".github", ".npmrc")
+# .env, .env.local, .envrc, prod.env... but not templates, which hold names and no values.
+ENV_FILE = re.compile(r"(?i)^(\.env.*|.+\.env)$")
+ENV_TEMPLATE = re.compile(r"(?i)[._-](example|sample|template|dist)$|^(example|sample|template)\.env$")
 TOOLS = "Bash,Read,Edit,Write,Glob,Grep"
 # Everything else in your environment (cloud keys, tokens) stays out of the session.
 KEEP_ENV = ("HOME", "PATH", "USER", "SHELL", "TERM", "COLORTERM", "LANG", "LC_ALL", "TMPDIR",
@@ -49,10 +55,24 @@ def python_folders() -> list[str]:
     return [f for f in map(os.path.normpath, folders) if not (home + "/").startswith(f.rstrip("/") + "/")]
 
 
+def env_files(app: str) -> list[str]:
+    """The app's env files when the run starts, and what they link to. Listed one by one because
+    Claude Code's Linux sandbox doesn't support wildcards."""
+    found = set()
+    for here, dirs, files in os.walk(app):
+        dirs[:] = [d for d in dirs if d not in ("node_modules", ".git")]
+        for name in files:
+            if ENV_FILE.match(name) and not ENV_TEMPLATE.search(name):
+                path = os.path.join(os.path.realpath(here), name)
+                found |= {path, os.path.realpath(path)}
+    return sorted(found)
+
+
 def settings(app: str, session: str, allow_read=()) -> dict:
     """Claude Code settings for one run. Absolute paths start with // in its path syntax."""
     absolute = lambda p: "/" + os.path.realpath(p)
     protected = [absolute(app) + "/" + name for name in PROTECTED]
+    secret = ["/" + p for p in env_files(app)]
     readable = [app, session, ROOT, *allow_read]
     return {
         "sandbox": {
@@ -62,15 +82,17 @@ def settings(app: str, session: str, allow_read=()) -> dict:
             "autoAllowBashIfSandboxed": True,
             "network": {"allowedDomains": []},
             "filesystem": {
-                "denyRead": ["~/"],
+                "denyRead": ["~/", *secret],
                 "allowRead": sorted({absolute(p) for p in [*readable, *python_folders()]}
                                     | {"/" + p for p in python_folders()}),
                 "allowWrite": [absolute(os.path.join(session, "work"))],
-                "denyWrite": protected,
+                "denyWrite": protected + secret,
             },
         },
-        # The sandbox covers commands only, so the edit tools need their own rules.
-        "permissions": {"deny": ["WebFetch", "WebSearch"] + [f"Edit({p}{end})" for p in protected for end in ("", "/**")]},
+        # The sandbox covers commands only, so the read and edit tools need their own rules.
+        "permissions": {"deny": ["WebFetch", "WebSearch"]
+                        + [f"Edit({p}{end})" for p in protected for end in ("", "/**")]
+                        + [f"{tool}({p})" for p in secret for tool in ("Read", "Edit")]},
     }
 
 
@@ -82,6 +104,8 @@ def prompt(tasks: str, unattended: bool, trust_checks: bool) -> str:
         f"- Step 1 is done. Start from the task list: {tasks}",
         ("- Your commands are sandboxed: no network, no commits, and some files are read-only. Don't look "
          "for a way around a blocked action; note it for the person."),
+        ("- You can't read or change .env files. When a fix needs a variable, use its name in the code, add the "
+         "name (no value) to .env.example, and list it for the person to set."),
         "- Leave dependency updates to the person (they need the network).",
         "- Skip the full re-check in step 4. vibecheck runs it after you finish. Use the quick one.",
         "- " + ("The person trusts this project's code: do run its own checks (they're sandboxed too)."
