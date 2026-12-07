@@ -19,12 +19,13 @@ MIN_KNOWN = 6            # don't blank out every "a" in a file because a secret 
 
 # Findings about hard-coded credentials: every string in the flagged code may be the secret.
 CREDENTIAL_CWE = re.compile(r"CWE-(?:259|321|547|798)\b")
-STRING = re.compile(r"""(['"`])((?:\\.|(?!\1).)*)\1""", re.S)
+# [^\\], not ".": if a backslash could match both ways, a crafted line could hang the scan.
+STRING = re.compile(r"""(['"`])((?:\\.|(?!\1)[^\\])*)\1""", re.S)
 # A quoted value next to a secret-looking name: password = '...', process.env.JWT_SECRET || '...'.
 # Looser than the detectors on purpose: this decides what to hide, not what to report.
 NAMED = re.compile(
     r"""(?i)(?:secret|passw(?:or)?d|passwd|pwd|token|api[_-]?key|private[_-]?key|credential|salt)"""
-    r"""[\w.\-]*['"\]]{0,2}\s*(?:[!=]==?|[:=]|\|\||\?\?)\s*(['"`])((?:\\.|(?!\1).)+)\1""")
+    r"""[\w.\-]*['"\]]{0,2}\s*(?:[!=]==?|[:=]|\|\||\?\?)\s*(['"`])((?:\\.|(?!\1)[^\\])+)\1""")
 # A key written on one line keeps its body after the header, so hide the rest of the line too.
 PRIVATE_KEY = re.compile(r"-----BEGIN (?:[A-Z]+ )?PRIVATE KEY-----.*", re.S)
 
