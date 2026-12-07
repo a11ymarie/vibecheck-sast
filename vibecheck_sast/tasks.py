@@ -41,8 +41,9 @@ def write(path: str, findings: list[Finding], app_name: str, recheck: list[str],
          "## How to work this list", "",
          "1. **Confirm before changing code** with the task's *Confirm it's real* steps. If it isn't "
          "a real problem here, say why and move on; don't change code just to silence a scanner.",
-         "2. **Make the smallest fix** that follows *Fix*, in the project's existing style. Run the "
-         "project's own lint, type check or tests afterwards if it has them.",
+         "2. **Make the smallest fix** that follows *Fix*, in the project's existing style. The "
+         "project's own tests and build run its code, so an assistant runs them only if the person "
+         "has said they trust it.",
          "3. **Re-check** with the command below. The task's `id` should appear under **Fixed**. "
          "Anything listed as **New** was introduced by the change: deal with it before moving on.",
          "4. **Tasks marked *Needs a person*** can't be finished in code: report them back instead "
@@ -64,7 +65,8 @@ def write(path: str, findings: list[Finding], app_name: str, recheck: list[str],
             names = ", ".join(f"`{d.rule}`" for d in deps)
             L += [f"## Task {n} · 🟠 high · Update vulnerable packages that ship with the app", "",
                   "- **id:** `dependencies`", f"- **Packages:** {names}", "",
-                  "**Fix:** run `npm audit fix` (never `--force`), then the project's build and tests. "
+                  "**Fix:** run `npm audit fix --ignore-scripts` (never `--force`), then the project's build "
+                  "and tests if you trust its code. "
                   "Packages that need a major-version upgrade are listed in the report; ask before "
                   "upgrading those, since they can break the app.", "",
                   "**Done when:** the full re-check no longer lists these packages.", ""]
