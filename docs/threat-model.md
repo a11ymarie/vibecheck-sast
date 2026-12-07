@@ -13,7 +13,7 @@ scanned, or what the assistant may do.**
 flowchart TB
   A["<b>Scanned app (untrusted)</b><br/>code, comments, README, tests"]
   S["<b>Scanner</b><br/>CI settings come from the default branch"]
-  AI["<b>AI assistant</b><br/>limited by fix.py"]
+  AI["<b>AI assistant</b><br/>sandboxed only in vibecheck fix"]
   P["<b>Model provider</b>"]
   H["<b>Person</b><br/>reviews and commits"]
   A -- "1: code" --> S
